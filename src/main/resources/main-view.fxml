@@ -1,15 +1,463 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.control.Label?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.canvas.Canvas?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
 
-<VBox xmlns="http://javafx.com/javafx"
-      xmlns:fx="http://javafx.com/fxml"
-      alignment="CENTER"
-      spacing="15">
+<BorderPane fx:id="rootPane"
+            xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.example.fieldproject.MainController"
+            styleClass="app-root">
 
-    <Label text="Hello Amr!"/>
-    <Button text="Click Me"/>
+    <fx:define>
+        <ToggleGroup fx:id="dimToggleGroup"/>
+        <ToggleGroup fx:id="gridModeGroup"/>
+    </fx:define>
 
-</VBox>
+    <!-- Top Bar -->
+    <top>
+        <HBox styleClass="top-bar" alignment="CENTER_LEFT" spacing="12">
+            <padding>
+                <Insets top="10" right="16" bottom="10" left="16"/>
+            </padding>
+
+            <Button fx:id="homeButton" text="⌂ Home"
+                    onAction="#onGoHome" styleClass="btn-secondary"/>
+
+            <VBox spacing="1">
+                <Label text="Vector &amp; Point Studio" styleClass="app-title"/>
+                <Label fx:id="subtitleLabel"
+                       text="Select a tab to begin"
+                       styleClass="app-subtitle"/>
+            </VBox>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <HBox fx:id="dimControlsBox"
+                  alignment="CENTER"
+                  spacing="6"
+                  styleClass="pill-group"
+                  visible="false"
+                  managed="false">
+
+                <Label text="Grid:" styleClass="field-label"/>
+
+                <ToggleButton fx:id="btn2D" text="2D Grid"
+                              toggleGroup="$dimToggleGroup"
+                              onAction="#onSelect2D"
+                              styleClass="pill-toggle"/>
+
+                <ToggleButton fx:id="btn3D" text="3D Grid"
+                              toggleGroup="$dimToggleGroup"
+                              selected="true"
+                              onAction="#onSelect3D"
+                              styleClass="pill-toggle"/>
+            </HBox>
+
+            <Button fx:id="themeToggleButton"
+                    text="☾ Dark"
+                    onAction="#onToggleTheme"
+                    styleClass="btn-theme"/>
+        </HBox>
+    </top>
+
+    <!-- Left Navigation Rail -->
+    <left>
+        <VBox fx:id="leftRail"
+              styleClass="left-rail"
+              spacing="6"
+              visible="false"
+              managed="false">
+
+            <padding>
+                <Insets top="12" right="8" bottom="12" left="8"/>
+            </padding>
+
+            <HBox alignment="CENTER_RIGHT">
+                <Button fx:id="railExpandButton"
+                        text="»"
+                        onAction="#onToggleRail"
+                        styleClass="rail-toggle-btn"/>
+            </HBox>
+
+            <Button fx:id="railHomeBtn"
+                    text="⌂"
+                    onAction="#onGoHome"
+                    styleClass="rail-btn"
+                    maxWidth="Infinity"/>
+
+            <Separator styleClass="rail-divider"/>
+
+            <Button fx:id="railTab1Btn" text="1P"
+                    onAction="#onTabPointConversions"
+                    styleClass="rail-btn, accent-cyan" maxWidth="Infinity"/>
+
+            <Button fx:id="railTab2Btn" text="2P"
+                    onAction="#onTabPointOperations"
+                    styleClass="rail-btn, accent-violet" maxWidth="Infinity"/>
+
+            <Button fx:id="railTab3Btn" text="1V"
+                    onAction="#onTabSingleVectorOps"
+                    styleClass="rail-btn, accent-emerald" maxWidth="Infinity"/>
+
+            <Button fx:id="railTab4Btn" text="2V"
+                    onAction="#onTabDoubleVectorOps"
+                    styleClass="rail-btn, accent-amber" maxWidth="Infinity"/>
+
+            <Button fx:id="railTab5Btn" text="VC"
+                    onAction="#onTabVectorConversion"
+                    styleClass="rail-btn, accent-rose" maxWidth="Infinity"/>
+        </VBox>
+    </left>
+
+    <!-- Center Stage -->
+    <center>
+        <StackPane fx:id="centerStack" styleClass="center-stage">
+            <padding>
+                <Insets top="14" right="14" bottom="14" left="14"/>
+            </padding>
+
+            <!-- HOME VIEW -->
+            <ScrollPane fx:id="homeView"
+                        fitToWidth="true"
+                        fitToHeight="true"
+                        styleClass="transparent-scroll">
+
+                <VBox spacing="16" VBox.vgrow="ALWAYS">
+                    <VBox spacing="4">
+                        <Label text="Main Tabs" styleClass="section-heading"/>
+                        <Label text="Enter any tab below to view its workspace and interactive 2D/3D grid."
+                               styleClass="muted-text"/>
+                    </VBox>
+
+                    <GridPane hgap="14" vgap="14" VBox.vgrow="ALWAYS">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                            <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                        </columnConstraints>
+
+                        <rowConstraints>
+                            <RowConstraints percentHeight="33.3" vgrow="ALWAYS"/>
+                            <RowConstraints percentHeight="33.3" vgrow="ALWAYS"/>
+                            <RowConstraints percentHeight="33.3" vgrow="ALWAYS"/>
+                        </rowConstraints>
+
+                        <VBox GridPane.columnIndex="0" GridPane.rowIndex="0"
+                              styleClass="hub-card, accent-cyan" spacing="10">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label text="1. Point Conversions" styleClass="card-title" HBox.hgrow="ALWAYS"/>
+                                <Label text="Cartesian · Cylindrical · Spherical" styleClass="card-badge"/>
+                            </HBox>
+                            <Label text="Convert point coordinates between coordinate systems."
+                                   styleClass="card-desc" wrapText="true" VBox.vgrow="ALWAYS"/>
+                            <HBox alignment="CENTER_RIGHT" spacing="8">
+                                <Button text="Enter Tab →"
+                                        onAction="#onTabPointConversions"
+                                        styleClass="btn-accent"/>
+                            </HBox>
+                        </VBox>
+
+                        <VBox GridPane.columnIndex="1" GridPane.rowIndex="0"
+                              styleClass="hub-card, accent-violet" spacing="10">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label text="2. Point Operations" styleClass="card-title" HBox.hgrow="ALWAYS"/>
+                                <Label text="+  -  k·P  Distance" styleClass="card-badge"/>
+                            </HBox>
+                            <Label text="Add, subtract, scale points, and calculate distance between two points."
+                                   styleClass="card-desc" wrapText="true" VBox.vgrow="ALWAYS"/>
+                            <HBox alignment="CENTER_RIGHT" spacing="8">
+                                <Button text="Enter Tab →"
+                                        onAction="#onTabPointOperations"
+                                        styleClass="btn-accent"/>
+                            </HBox>
+                        </VBox>
+
+                        <VBox GridPane.columnIndex="0" GridPane.rowIndex="1"
+                              styleClass="hub-card, accent-emerald" spacing="10">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label text="3. Op on Single Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
+                                <Label text="|A| · û · Pos · k·A · Cosines" styleClass="card-badge"/>
+                            </HBox>
+                            <Label text="Magnitude, unit vector, position vector, scalar multiplication, and direction cosines."
+                                   styleClass="card-desc" wrapText="true" VBox.vgrow="ALWAYS"/>
+                            <HBox alignment="CENTER_RIGHT" spacing="8">
+                                <Button text="Enter Tab →"
+                                        onAction="#onTabSingleVectorOps"
+                                        styleClass="btn-accent"/>
+                            </HBox>
+                        </VBox>
+
+                        <VBox GridPane.columnIndex="1" GridPane.rowIndex="1"
+                              styleClass="hub-card, accent-amber" spacing="10">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label text="4. Op on Double Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
+                                <Label text="Dot · Cross · Angle · Proj · Area" styleClass="card-badge"/>
+                            </HBox>
+                            <Label text="Add, subtract, dot/cross product, angle, parallel/perpendicular, projections, areas, normal &amp; triple products."
+                                   styleClass="card-desc" wrapText="true" VBox.vgrow="ALWAYS"/>
+                            <HBox alignment="CENTER_RIGHT" spacing="8">
+                                <Button text="Enter Tab →"
+                                        onAction="#onTabDoubleVectorOps"
+                                        styleClass="btn-accent"/>
+                            </HBox>
+                        </VBox>
+
+                        <VBox GridPane.columnIndex="0" GridPane.rowIndex="2"
+                              GridPane.columnSpan="2"
+                              styleClass="hub-card, accent-rose" spacing="10">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label text="5. Vector Conversion" styleClass="card-title" HBox.hgrow="ALWAYS"/>
+                                <Label text="Basis Transformation at Point P" styleClass="card-badge"/>
+                            </HBox>
+                            <Label text="Convert vector coordinates between coordinate systems."
+                                   styleClass="card-desc" wrapText="true" VBox.vgrow="ALWAYS"/>
+                            <HBox alignment="CENTER_RIGHT" spacing="8">
+                                <Button text="Enter Tab →"
+                                        onAction="#onTabVectorConversion"
+                                        styleClass="btn-accent"/>
+                            </HBox>
+                        </VBox>
+                    </GridPane>
+                </VBox>
+            </ScrollPane>
+
+            <!-- WORKSPACE VIEW -->
+            <GridPane fx:id="workspaceView"
+                      hgap="14" vgap="14"
+                      visible="false" managed="false">
+
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="45" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="55" hgrow="ALWAYS"/>
+                </columnConstraints>
+
+                <rowConstraints>
+                    <RowConstraints percentHeight="100" vgrow="ALWAYS"/>
+                </rowConstraints>
+
+                <!-- Left Panel -->
+                <ScrollPane GridPane.columnIndex="0"
+                            fitToWidth="true"
+                            fitToHeight="true"
+                            styleClass="panel-card">
+
+                    <VBox spacing="12" VBox.vgrow="ALWAYS">
+                        <padding>
+                            <Insets top="14" right="14" bottom="14" left="14"/>
+                        </padding>
+
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <Label fx:id="tabTitleLabel"
+                                   text="Tab Workspace"
+                                   styleClass="section-heading"
+                                   HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="sampleButton"
+                                    text="Sample"
+                                    onAction="#onFillSample"
+                                    styleClass="btn-soft"/>
+                        </HBox>
+
+                        <VBox spacing="4">
+                            <Label text="Operation" styleClass="field-label"/>
+                            <ComboBox fx:id="operationComboBox"
+                                      maxWidth="Infinity"
+                                      onAction="#onOperationSelect"
+                                      styleClass="input-combo"/>
+                        </VBox>
+
+                        <GridPane fx:id="conversionSystemsBox"
+                                  hgap="10" vgap="6"
+                                  visible="false" managed="false">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                                <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                            </columnConstraints>
+                            <rowConstraints>
+                                <RowConstraints vgrow="NEVER"/>
+                                <RowConstraints vgrow="NEVER"/>
+                            </rowConstraints>
+                            <Label text="From" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                            <Label text="To" styleClass="field-label" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                            <ComboBox fx:id="fromSystemCombo" maxWidth="Infinity" onAction="#onSystemSelect"
+                                      styleClass="input-combo" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                            <ComboBox fx:id="toSystemCombo" maxWidth="Infinity" onAction="#onSystemSelect"
+                                      styleClass="input-combo" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                        </GridPane>
+
+                        <!-- Input A -->
+                        <VBox fx:id="inputABox" spacing="6">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label fx:id="inputALabel" text="Input A" styleClass="field-label" HBox.hgrow="ALWAYS"/>
+                                <Button text="Clear A" onAction="#onClearA" styleClass="btn-mini"/>
+                            </HBox>
+                            <GridPane hgap="8">
+                                <columnConstraints>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                </columnConstraints>
+                                <rowConstraints>
+                                    <RowConstraints vgrow="NEVER"/>
+                                </rowConstraints>
+                                <TextField fx:id="a1Field" promptText="1st" styleClass="input-field" GridPane.columnIndex="0"/>
+                                <TextField fx:id="a2Field" promptText="2nd" styleClass="input-field" GridPane.columnIndex="1"/>
+                                <TextField fx:id="a3Field" promptText="3rd" styleClass="input-field" GridPane.columnIndex="2"/>
+                            </GridPane>
+                        </VBox>
+
+                        <!-- Input B -->
+                        <VBox fx:id="inputBBox" spacing="6" visible="false" managed="false">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label fx:id="inputBLabel" text="Input B" styleClass="field-label" HBox.hgrow="ALWAYS"/>
+                                <Button text="Swap A ↔ B" onAction="#onSwapAB" styleClass="btn-mini"/>
+                                <Button text="Clear B" onAction="#onClearB" styleClass="btn-mini"/>
+                            </HBox>
+                            <GridPane hgap="8">
+                                <columnConstraints>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                </columnConstraints>
+                                <rowConstraints>
+                                    <RowConstraints vgrow="NEVER"/>
+                                </rowConstraints>
+                                <TextField fx:id="b1Field" promptText="1st" styleClass="input-field" GridPane.columnIndex="0"/>
+                                <TextField fx:id="b2Field" promptText="2nd" styleClass="input-field" GridPane.columnIndex="1"/>
+                                <TextField fx:id="b3Field" promptText="3rd" styleClass="input-field" GridPane.columnIndex="2"/>
+                            </GridPane>
+                        </VBox>
+
+                        <!-- Input C -->
+                        <VBox fx:id="inputCBox" spacing="6" visible="false" managed="false">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label fx:id="inputCLabel" text="Input C" styleClass="field-label" HBox.hgrow="ALWAYS"/>
+                                <Button text="Clear C" onAction="#onClearC" styleClass="btn-mini"/>
+                            </HBox>
+                            <GridPane hgap="8">
+                                <columnConstraints>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                </columnConstraints>
+                                <rowConstraints>
+                                    <RowConstraints vgrow="NEVER"/>
+                                </rowConstraints>
+                                <TextField fx:id="c1Field" promptText="1st" styleClass="input-field" GridPane.columnIndex="0"/>
+                                <TextField fx:id="c2Field" promptText="2nd" styleClass="input-field" GridPane.columnIndex="1"/>
+                                <TextField fx:id="c3Field" promptText="3rd" styleClass="input-field" GridPane.columnIndex="2"/>
+                            </GridPane>
+                        </VBox>
+
+                        <!-- Scalar -->
+                        <VBox fx:id="scalarBox" spacing="6" visible="false" managed="false">
+                            <Label text="Scalar (k)" styleClass="field-label"/>
+                            <TextField fx:id="scalarField" promptText="k" styleClass="input-field"/>
+                        </VBox>
+
+                        <!-- Main Buttons -->
+                        <HBox spacing="8">
+                            <Button fx:id="runOperationButton" text="Run"
+                                    onAction="#onRunOperation" styleClass="btn-primary"
+                                    HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Button fx:id="drawGridButton" text="Plot"
+                                    onAction="#onPlotGrid" styleClass="btn-secondary"/>
+                            <Button fx:id="clearFieldsButton" text="Clear All"
+                                    onAction="#onClearFields" styleClass="btn-ghost"/>
+                        </HBox>
+
+                        <!-- Output -->
+                        <VBox spacing="8" VBox.vgrow="ALWAYS" styleClass="result-box">
+                            <padding>
+                                <Insets top="10" right="12" bottom="10" left="12"/>
+                            </padding>
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label text="Output" styleClass="result-title" HBox.hgrow="ALWAYS"/>
+                                <Button fx:id="copyOutputButton" text="Copy"
+                                        onAction="#onCopyOutput" styleClass="btn-mini"/>
+                            </HBox>
+                            <Label fx:id="outputLabel"
+                                   text="Ready — method not implemented yet"
+                                   styleClass="result-value"
+                                   wrapText="true"/>
+                        </VBox>
+                    </VBox>
+                </ScrollPane>
+
+                <!-- Right Panel: Grid -->
+                <VBox GridPane.columnIndex="1"
+                      spacing="10"
+                      styleClass="panel-card"
+                      VBox.vgrow="ALWAYS">
+
+                    <padding>
+                        <Insets top="14" right="14" bottom="14" left="14"/>
+                    </padding>
+
+                    <HBox alignment="CENTER_LEFT" spacing="6">
+                        <Label fx:id="gridTitleLabel" text="3D Grid Visualizer" styleClass="card-title"/>
+
+                        <Region HBox.hgrow="ALWAYS"/>
+
+                        <ToggleButton fx:id="orbitModeButton" text="Orbit"
+                                      toggleGroup="$gridModeGroup" selected="true"
+                                      onAction="#onSelectOrbitMode" styleClass="btn-mini-toggle"/>
+
+                        <ToggleButton fx:id="panModeButton" text="Pan"
+                                      toggleGroup="$gridModeGroup"
+                                      onAction="#onSelectPanMode" styleClass="btn-mini-toggle"/>
+
+                        <ToggleButton fx:id="axesToggleButton" text="Axes"
+                                      selected="true" onAction="#onToggleAxes"
+                                      styleClass="btn-mini-toggle"/>
+
+                        <ToggleButton fx:id="gridLinesToggleButton" text="Grid"
+                                      selected="true" onAction="#onToggleGridLines"
+                                      styleClass="btn-mini-toggle"/>
+
+                        <ToggleButton fx:id="labelsToggleButton" text="Labels"
+                                      selected="true" onAction="#onToggleLabels"
+                                      styleClass="btn-mini-toggle"/>
+
+                        <Button text="+" onAction="#onZoomIn" styleClass="btn-ghost"/>
+                        <Button text="-" onAction="#onZoomOut" styleClass="btn-ghost"/>
+                        <Button text="Clear Grid" onAction="#onClearGrid" styleClass="btn-ghost"/>
+                        <Button text="Reset" onAction="#onResetGrid" styleClass="btn-secondary"/>
+                    </HBox>
+
+                    <StackPane fx:id="canvasHolder"
+                               styleClass="canvas-frame"
+                               VBox.vgrow="ALWAYS"
+                               HBox.hgrow="ALWAYS">
+                        <Canvas fx:id="gridCanvas"
+                                onMousePressed="#onGridPress"
+                                onMouseDragged="#onGridDrag"
+                                onMouseReleased="#onGridRelease"
+                                onScroll="#onGridScroll"/>
+                    </StackPane>
+
+                    <Label fx:id="gridInfoLabel"
+                           text="3D Orthographic · Orbit: Drag · Zoom: Scroll"
+                           styleClass="muted-text"
+                           wrapText="true"/>
+                </VBox>
+            </GridPane>
+        </StackPane>
+    </center>
+</BorderPane>

@@ -1,4 +1,4 @@
-package com.example;
+package com.example.fieldproject;
 
 public class VectorLogic {
 
