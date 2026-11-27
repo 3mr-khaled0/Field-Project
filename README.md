@@ -43,8 +43,8 @@ Field Project/
         │       ├── Main.java
         │       ├── MainController.java
         │       ├── VectorLogic.java
-        │       ├── PointLogic.java
-        │       └── ConversionLogic.java
+        │       └── PointLogic.java
+        │       
         └── resources/
             ├── main-view.fxml
             └── style.css
