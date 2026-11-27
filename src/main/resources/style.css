@@ -13,6 +13,7 @@
     -fx-accent-soft: #dbeafe;
     -fx-accent-text: #ffffff;
     -fx-grid-bg: #f8fafc;
+    -fx-error-text: #dc2626;
 
     -fx-background-color: -fx-bg-canvas;
     -fx-font-family: "Segoe UI", "Inter", "Roboto", sans-serif;
@@ -33,6 +34,7 @@
     -fx-accent-soft: #172554;
     -fx-accent-text: #ffffff;
     -fx-grid-bg: #090e1a;
+    -fx-error-text: #f87171;
 }
 
 /* ==================== PER-TAB ACCENT COLORS ==================== */
@@ -209,6 +211,7 @@
     -fx-padding: 8 10 8 10;
 }
 
+.input-field.focused,
 .input-field.focused {
     -fx-background-color: -fx-bg-surface;
     -fx-border-color: -fx-accent;
@@ -355,6 +358,7 @@
     -fx-cursor: hand;
 }
 
+.btn-mini-toggle.selected,
 .btn-mini-toggle.selected {
     -fx-background-color: -fx-accent-soft;
     -fx-text-fill: -fx-accent;
@@ -380,6 +384,7 @@
     -fx-cursor: hand;
 }
 
+.pill-toggle.selected,
 .pill-toggle.selected {
     -fx-background-color: -fx-accent;
     -fx-text-fill: -fx-accent-text;
@@ -404,6 +409,10 @@
     -fx-font-size: 14px;
     -fx-font-weight: bold;
     -fx-text-fill: -fx-text-primary;
+}
+
+.result-value.error-text {
+    -fx-text-fill: -fx-error-text;
 }
 
 .canvas-frame {

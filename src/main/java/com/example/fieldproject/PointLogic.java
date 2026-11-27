@@ -1,4 +1,4 @@
-package com.example;
+package com.example.fieldproject;
 
 /**
  * Logic for point operations: addition, subtraction, scalar multiplication
