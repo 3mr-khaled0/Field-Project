@@ -196,7 +196,7 @@
                         <VBox GridPane.columnIndex="0" GridPane.rowIndex="1"
                               styleClass="hub-card, accent-emerald" spacing="10">
                             <HBox alignment="CENTER_LEFT" spacing="8">
-                                <Label text="3. Op on Single Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
+                                <Label text="3. Operations on Single Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
                                 <Label text="|A| · û · Pos · k·A · Cosines" styleClass="card-badge"/>
                             </HBox>
                             <Label text="Magnitude, unit vector, position vector, scalar multiplication, and direction cosines."
@@ -211,7 +211,7 @@
                         <VBox GridPane.columnIndex="1" GridPane.rowIndex="1"
                               styleClass="hub-card, accent-amber" spacing="10">
                             <HBox alignment="CENTER_LEFT" spacing="8">
-                                <Label text="4. Op on Double Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
+                                <Label text="4.Operations on Two Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
                                 <Label text="Dot · Cross · Angle · Proj · Area" styleClass="card-badge"/>
                             </HBox>
                             <Label text="Add, subtract, dot/cross product, angle, parallel/perpendicular, projections, areas, normal &amp; triple products."
