@@ -10,6 +10,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.MouseEvent;
@@ -31,11 +34,10 @@ public class MainController {
         POINT_CONVERSIONS,
         POINT_OPERATIONS,
         SINGLE_VECTOR_OPS,
-        TWO_VECTOR_OPS,
-        VECTOR_CONVERSION
+        TWO_VECTOR_OPS
     }
 
-    private record PlottedItem(String label, double[] cartesianPos, boolean isVector, Color color) {}
+    private record PlottedItem(String label, double[] cartesianPos, double[] tail, boolean isVector, Color color) {}
 
     @FXML private BorderPane rootPane;
     @FXML private Button homeButton;
@@ -52,7 +54,6 @@ public class MainController {
     @FXML private Button railTab2Btn;
     @FXML private Button railTab3Btn;
     @FXML private Button railTab4Btn;
-    @FXML private Button railTab5Btn;
 
     @FXML private StackPane centerStack;
     @FXML private ScrollPane homeView;
@@ -83,6 +84,30 @@ public class MainController {
     @FXML private TextField c2Field;
     @FXML private TextField c3Field;
 
+    // each point has its own coordinate system, independent of the vector components
+    @FXML private ComboBox<String> pSystemCombo;
+    @FXML private ComboBox<String> qSystemCombo;
+    @FXML private ComboBox<String> rSystemCombo;
+
+    @FXML private VBox inputPBox;
+    @FXML private Label inputPLabel;
+    @FXML private TextField p1Field;
+    @FXML private TextField p2Field;
+    @FXML private TextField p3Field;
+
+    // B and C can sit at their own points
+    @FXML private VBox inputQBox;
+    @FXML private Label inputQLabel;
+    @FXML private TextField q1Field;
+    @FXML private TextField q2Field;
+    @FXML private TextField q3Field;
+
+    @FXML private VBox inputRBox;
+    @FXML private Label inputRLabel;
+    @FXML private TextField r1Field;
+    @FXML private TextField r2Field;
+    @FXML private TextField r3Field;
+
     @FXML private VBox scalarBox;
     @FXML private TextField scalarField;
 
@@ -102,6 +127,8 @@ public class MainController {
     @FXML private Canvas gridCanvas;
     @FXML private Label gridInfoLabel;
 
+    private static final double[] ORIGIN = {0, 0, 0};
+
     private TabMode currentTab = TabMode.NONE;
     private boolean railExpanded = false;
     private boolean darkTheme = false;
@@ -119,11 +146,17 @@ public class MainController {
     private boolean dragging = false;
 
     private final List<PlottedItem> plottedItems = new ArrayList<>();
+    // what is currently typed, drawn on the grid before it is pinned with Plot
+    private final List<PlottedItem> previewItems = new ArrayList<>();
 
     @FXML
     public void initialize() {
         fromSystemCombo.getItems().setAll("Cartesian", "Cylindrical", "Spherical");
         toSystemCombo.getItems().setAll("Cartesian", "Cylindrical", "Spherical");
+        for (ComboBox<String> combo : List.of(pSystemCombo, qSystemCombo, rSystemCombo)) {
+            combo.getItems().setAll("Cartesian", "Cylindrical", "Spherical");
+            combo.getSelectionModel().selectFirst();
+        }
         fromSystemCombo.getSelectionModel().selectFirst();
         toSystemCombo.getSelectionModel().select(1);
 
@@ -135,6 +168,37 @@ public class MainController {
         gridCanvas.heightProperty().bind(canvasHolder.heightProperty().subtract(2));
         gridCanvas.widthProperty().addListener((obs, oldV, newV) -> renderGrid());
         gridCanvas.heightProperty().addListener((obs, oldV, newV) -> renderGrid());
+
+        // the canvas follows its holder without pushing it wider
+        gridCanvas.setManaged(false);
+        gridCanvas.relocate(1, 1);
+
+        // results and drawing update while typing
+        for (TextField field : List.of(a1Field, a2Field, a3Field, b1Field, b2Field, b3Field,
+                c1Field, c2Field, c3Field, p1Field, p2Field, p3Field, q1Field, q2Field, q3Field,
+                r1Field, r2Field, r3Field, scalarField)) {
+            field.textProperty().addListener((obs, oldV, newV) -> updateLive());
+        }
+
+        // Enter = run, Esc = clear
+        rootPane.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getTarget() instanceof TextField) {
+                if (event.getCode() == KeyCode.ENTER) {
+                    onRunOperation();
+                    event.consume();
+                } else if (event.getCode() == KeyCode.ESCAPE) {
+                    onClearFields();
+                    event.consume();
+                }
+            }
+        });
+
+        // a selected mode cannot be clicked off
+        for (ToggleGroup group : List.of(btn2D.getToggleGroup(), orbitModeButton.getToggleGroup())) {
+            group.selectedToggleProperty().addListener((obs, oldV, newV) -> {
+                if (newV == null && oldV != null) oldV.setSelected(true);
+            });
+        }
 
         onGoHome();
         renderGrid();
@@ -180,14 +244,12 @@ public class MainController {
             railTab2Btn.setText("2. Point Operations");
             railTab3Btn.setText("3. Single Vector Operations");
             railTab4Btn.setText("4. Two Vector Operations");
-            railTab5Btn.setText("5. Vector Conversion");
         } else {
             railHomeBtn.setText("⌂");
             railTab1Btn.setText("1P");
             railTab2Btn.setText("2P");
             railTab3Btn.setText("1V");
             railTab4Btn.setText("2V");
-            railTab5Btn.setText("VC");
         }
     }
 
@@ -208,14 +270,24 @@ public class MainController {
 
         updateActiveRailButton(activeRail);
 
+        // the workspace takes the colour of its tab
+        workspaceView.getStyleClass().removeAll("accent-cyan", "accent-violet", "accent-emerald", "accent-amber");
+        workspaceView.getStyleClass().add("accent-" + switch (mode) {
+            case POINT_OPERATIONS -> "violet";
+            case SINGLE_VECTOR_OPS -> "emerald";
+            case TWO_VECTOR_OPS -> "amber";
+            default -> "cyan";
+        });
+        fromSystemCombo.getSelectionModel().select(0);
+        toSystemCombo.getSelectionModel().select(mode == TabMode.POINT_CONVERSIONS ? 1 : 0);
+
         operationComboBox.getItems().setAll(ops);
         operationComboBox.getSelectionModel().selectFirst();
         configureInputsForCurrentOperation();
-        setStatusMessage("Ready — enter values or click Sample.", false);
     }
 
     private void updateActiveRailButton(Button active) {
-        Button[] all = {railTab1Btn, railTab2Btn, railTab3Btn, railTab4Btn, railTab5Btn};
+        Button[] all = {railTab1Btn, railTab2Btn, railTab3Btn, railTab4Btn};
         for (Button btn : all) {
             btn.getStyleClass().remove("active-tab");
             if (btn == active && !btn.getStyleClass().contains("active-tab")) {
@@ -240,25 +312,19 @@ public class MainController {
     @FXML
     private void onTabSingleVectorOps() {
         openTab(TabMode.SINGLE_VECTOR_OPS, railTab3Btn,
-                "3. Operations on Single Vectors", false,
+                "3. Operations on Single Vectors", true,
                 "Magnitude", "Unit Vector", "Position Vector", "Multiply Vector by Scalar", "Direction Cosines");
     }
 
     @FXML
     private void onTabDoubleVectorOps() {
         openTab(TabMode.TWO_VECTOR_OPS, railTab4Btn,
-                "4. Operations on Two Vectors", false,
+                "4. Operations on Two Vectors", true,
                 "Add Vectors", "Subtract Vectors", "Dot Product", "Cross Product",
                 "Angle Between Vectors", "Check Parallel", "Check Perpendicular",
                 "Scalar Projection", "Vector Projection", "Parallelogram Area",
                 "Triangle Area", "Unit Normal", "Scalar Triple Product",
                 "Vector Triple Product", "Volume", "Check Coplanar");
-    }
-
-    @FXML
-    private void onTabVectorConversion() {
-        openTab(TabMode.VECTOR_CONVERSION, railTab5Btn,
-                "5. Vector Conversion", true, "Convert Vector Coordinates");
     }
 
     @FXML
@@ -300,6 +366,7 @@ public class MainController {
         boolean showB = false;
         boolean showC = false;
         boolean showScalar = false;
+        boolean showP = false;
 
         switch (currentTab) {
             case POINT_CONVERSIONS -> {
@@ -319,38 +386,36 @@ public class MainController {
                     case "Multiply Point by Scalar" -> showScalar = true;
                 }
             }
-            case SINGLE_VECTOR_OPS -> {
-                inputALabel.setText("Vector A (Ax, Ay, Az)");
-                setPrompts(a1Field, a2Field, a3Field, "Ax", "Ay", "Az");
-                switch (op) {
-                    case "Position Vector" -> {
-                        showB = true;
-                        inputBLabel.setText("Target Point B (optional; blank = from origin)");
-                        setPrompts(b1Field, b2Field, b3Field, "Bx", "By", "Bz");
-                    }
-                    case "Multiply Vector by Scalar" -> showScalar = true;
-                }
-            }
-            case TWO_VECTOR_OPS -> {
-                showB = true;
-                inputALabel.setText("Vector A (Ax, Ay, Az)");
-                inputBLabel.setText("Vector B (Bx, By, Bz)");
-                setPrompts(a1Field, a2Field, a3Field, "Ax", "Ay", "Az");
-                setPrompts(b1Field, b2Field, b3Field, "Bx", "By", "Bz");
-                if (op.equals("Scalar Triple Product") || op.equals("Vector Triple Product")
-                        || op.equals("Volume") || op.equals("Check Coplanar")) {
-                    showC = true;
-                    inputCLabel.setText("Vector C (Cx, Cy, Cz)");
-                    setPrompts(c1Field, c2Field, c3Field, "Cx", "Cy", "Cz");
-                }
-            }
-            case VECTOR_CONVERSION -> {
+            case SINGLE_VECTOR_OPS, TWO_VECTOR_OPS -> {
                 CoordinateSystem from = parseSystem(fromSystemCombo.getValue());
-                inputALabel.setText("Vector A (" + vectorAxisHint(from) + ")");
-                setPromptsFromArray(a1Field, a2Field, a3Field, vectorPrompts(from));
-                showB = true;
-                inputBLabel.setText("Point P (" + systemAxisHint(from) + ")");
-                setPromptsFromArray(b1Field, b2Field, b3Field, axisPrompts(from));
+                boolean positionVector = op.equals("Position Vector");
+                // Position Vector takes points; every other operation takes vector components
+                String hint = positionVector ? systemAxisHint(from) : vectorAxisHint(from);
+                String[] prompts = positionVector ? axisPrompts(from) : vectorPrompts(from);
+                String noun = positionVector ? "Point " : "Vector ";
+
+                inputALabel.setText(noun + "A (" + hint + ")");
+                inputBLabel.setText(positionVector
+                        ? "Target Point B (optional; blank = from origin)"
+                        : "Vector B (" + hint + ")");
+                inputCLabel.setText("Vector C (" + hint + ")");
+                setPromptsFromArray(a1Field, a2Field, a3Field, prompts);
+                setPromptsFromArray(b1Field, b2Field, b3Field, prompts);
+                setPromptsFromArray(c1Field, c2Field, c3Field, prompts);
+
+                showB = currentTab == TabMode.TWO_VECTOR_OPS || positionVector;
+                showC = op.equals("Scalar Triple Product") || op.equals("Vector Triple Product")
+                        || op.equals("Volume") || op.equals("Check Coplanar");
+                showScalar = op.equals("Multiply Vector by Scalar");
+                showP = !positionVector;
+
+                String optional = needsPointP() ? "" : " (blank = origin)";
+                inputPLabel.setText("A at Point P" + optional);
+                inputQLabel.setText("B at Point Q" + optional);
+                inputRLabel.setText("C at Point R" + optional);
+                setPromptsFromArray(p1Field, p2Field, p3Field, axisPrompts(parseSystem(pSystemCombo.getValue())));
+                setPromptsFromArray(q1Field, q2Field, q3Field, axisPrompts(parseSystem(qSystemCombo.getValue())));
+                setPromptsFromArray(r1Field, r2Field, r3Field, axisPrompts(parseSystem(rSystemCombo.getValue())));
             }
             default -> {
             }
@@ -359,6 +424,10 @@ public class MainController {
         setBoxVisible(inputBBox, showB);
         setBoxVisible(inputCBox, showC);
         setBoxVisible(scalarBox, showScalar);
+        setBoxVisible(inputPBox, showP);
+        setBoxVisible(inputQBox, showP && currentTab == TabMode.TWO_VECTOR_OPS);
+        setBoxVisible(inputRBox, showP && showC);
+        updateLive();
     }
 
     @FXML
@@ -394,21 +463,25 @@ public class MainController {
                 setFields(b1Field, b2Field, b3Field, 1.0, -2.0, 4.0);
                 setFields(c1Field, c2Field, c3Field, 3.0, 1.0, 2.0);
             }
-            case VECTOR_CONVERSION -> {
-                CoordinateSystem from = parseSystem(fromSystemCombo.getValue());
-                setFields(a1Field, a2Field, a3Field, 2.0, 3.0, 4.0);
-                if (from == CoordinateSystem.CYLINDRICAL) {
-                    setFields(b1Field, b2Field, b3Field, 3.0, 45.0, 2.0);
-                } else if (from == CoordinateSystem.SPHERICAL) {
-                    setFields(b1Field, b2Field, b3Field, 5.0, 60.0, 45.0);
-                } else {
-                    setFields(b1Field, b2Field, b3Field, 1.0, 1.0, 1.0);
-                }
-            }
             default -> {
             }
         }
-        setStatusMessage("Sample values loaded.", false);
+        samplePoint(p1Field, p2Field, p3Field, pSystemCombo,
+                new double[]{1, 1, 1}, new double[]{3, 45, 2}, new double[]{5, 60, 45});
+        samplePoint(q1Field, q2Field, q3Field, qSystemCombo,
+                new double[]{-3, 2, 1}, new double[]{4, 120, 1}, new double[]{4, 90, 120});
+        samplePoint(r1Field, r2Field, r3Field, rSystemCombo,
+                new double[]{2, -3, 2}, new double[]{2, 200, 3}, new double[]{3, 30, 200});
+    }
+
+    private void samplePoint(TextField f1, TextField f2, TextField f3, ComboBox<String> system,
+                             double[] cartesian, double[] cylindrical, double[] spherical) {
+        double[] v = switch (parseSystem(system.getValue())) {
+            case CYLINDRICAL -> cylindrical;
+            case SPHERICAL -> spherical;
+            default -> cartesian;
+        };
+        setFields(f1, f2, f3, v[0], v[1], v[2]);
     }
 
     @FXML
@@ -427,6 +500,21 @@ public class MainController {
     }
 
     @FXML
+    private void onClearP() {
+        clearThreeFields(p1Field, p2Field, p3Field);
+    }
+
+    @FXML
+    private void onClearQ() {
+        clearThreeFields(q1Field, q2Field, q3Field);
+    }
+
+    @FXML
+    private void onClearR() {
+        clearThreeFields(r1Field, r2Field, r3Field);
+    }
+
+    @FXML
     private void onSwapAB() {
         String t1 = a1Field.getText();
         String t2 = a2Field.getText();
@@ -437,6 +525,19 @@ public class MainController {
         b1Field.setText(t1);
         b2Field.setText(t2);
         b3Field.setText(t3);
+        // each vector keeps its point
+        if (currentTab == TabMode.TWO_VECTOR_OPS) {
+            TextField[] first = {p1Field, p2Field, p3Field};
+            TextField[] second = {q1Field, q2Field, q3Field};
+            for (int i = 0; i < 3; i++) {
+                String kept = first[i].getText();
+                first[i].setText(second[i].getText());
+                second[i].setText(kept);
+            }
+            String keptSystem = pSystemCombo.getValue();
+            pSystemCombo.setValue(qSystemCombo.getValue());
+            qSystemCombo.setValue(keptSystem);
+        }
     }
 
     @FXML
@@ -444,6 +545,9 @@ public class MainController {
         onClearA();
         onClearB();
         onClearC();
+        onClearP();
+        onClearQ();
+        onClearR();
         if (scalarField != null) scalarField.clear();
         setStatusMessage("Fields cleared.", false);
     }
@@ -506,26 +610,22 @@ public class MainController {
                     }
                 }
                 case SINGLE_VECTOR_OPS -> {
-                    double[] a = readThree(a1Field, a2Field, a3Field, "Vector A");
+                    if (op.equals("Position Vector")) {
+                        showPositionVector();
+                        return;
+                    }
+                    double[] p = basisPoint();
+                    double[] a = readVector(a1Field, a2Field, a3Field, p, "Vector A");
                     switch (op) {
                         case "Magnitude" -> {
                             double mag = VectorLogic.Magnitude.calculate(a);
                             setStatusMessage(String.format("|A| = %.4f", mag), false);
                         }
-                        case "Unit Vector" -> {
-                            double[] u = VectorLogic.UnitVector.calculate(a);
-                            setStatusMessage("û = " + formatVec(u), false);
-                        }
-                        case "Position Vector" -> {
-                            double[] res = hasAnyInput(b1Field, b2Field, b3Field)
-                                    ? VectorLogic.PositionVector.calculate(a, readThree(b1Field, b2Field, b3Field, "Point B"))
-                                    : VectorLogic.PositionVector.calculate(a);
-                            setStatusMessage("r = " + formatVec(res), false);
-                        }
+                        case "Unit Vector" -> setStatusMessage(
+                                vectorText("û", VectorLogic.UnitVector.calculate(a), p), false);
                         case "Multiply Vector by Scalar" -> {
                             double k = readScalar(scalarField);
-                            double[] res = VectorLogic.Multiplication.calculate(a, k);
-                            setStatusMessage("k · A = " + formatVec(res), false);
+                            setStatusMessage(vectorText("k · A", VectorLogic.Multiplication.calculate(a, k), p), false);
                         }
                         case "Direction Cosines" -> {
                             double[] cosines = VectorLogic.DirectionCosines.calculate(a);
@@ -537,112 +637,131 @@ public class MainController {
                     }
                 }
                 case TWO_VECTOR_OPS -> {
-                    double[] a = readThree(a1Field, a2Field, a3Field, "Vector A");
-                    double[] b = readThree(b1Field, b2Field, b3Field, "Vector B");
+                    double[] p = basisPoint();
+                    double[] a = readVector(a1Field, a2Field, a3Field, p, "Vector A");
+                    double[] b = readVector(b1Field, b2Field, b3Field, pointQ(), "Vector B");
                     switch (op) {
-                        case "Add Vectors" -> setStatusMessage("A + B = " + formatVec(VectorLogic.Addition.calculate(a, b)), false);
-                        case "Subtract Vectors" -> setStatusMessage("A - B = " + formatVec(VectorLogic.Subtraction.calculate(a, b)), false);
+                        case "Add Vectors" -> setStatusMessage(vectorText("A + B", VectorLogic.Addition.calculate(a, b), p), false);
+                        case "Subtract Vectors" -> setStatusMessage(vectorText("A - B", VectorLogic.Subtraction.calculate(a, b), p), false);
                         case "Dot Product" -> setStatusMessage(String.format("A · B = %.4f", VectorLogic.DotProduct.calculate(a, b)), false);
-                        case "Cross Product" -> setStatusMessage("A × B = " + formatVec(VectorLogic.CrossProduct.calculate(a, b)), false);
+                        case "Cross Product" -> setStatusMessage(vectorText("A × B", VectorLogic.CrossProduct.calculate(a, b), p), false);
                         case "Angle Between Vectors" -> setStatusMessage(String.format("Angle θ = %.4f°", VectorLogic.Angle.calculate(a, b)), false);
                         case "Check Parallel" -> setStatusMessage("Parallel: " + (VectorLogic.Parallel.check(a, b) ? "Yes" : "No"), false);
                         case "Check Perpendicular" -> setStatusMessage("Perpendicular: " + (VectorLogic.Perpendicular.check(a, b) ? "Yes" : "No"), false);
                         case "Scalar Projection" -> setStatusMessage(String.format("Scalar Proj of A on B = %.4f", VectorLogic.ScalarProjection.calculate(a, b)), false);
-                        case "Vector Projection" -> setStatusMessage("Vector Proj of A on B = " + formatVec(VectorLogic.VectorProjection.calculate(a, b)), false);
+                        case "Vector Projection" -> setStatusMessage(vectorText("Vector Proj of A on B", VectorLogic.VectorProjection.calculate(a, b), p), false);
                         case "Parallelogram Area" -> setStatusMessage(String.format("Parallelogram Area = %.4f", VectorLogic.Area.parallelogram(a, b)), false);
                         case "Triangle Area" -> setStatusMessage(String.format("Triangle Area = %.4f", VectorLogic.Area.triangle(a, b)), false);
-                        case "Unit Normal" -> setStatusMessage("Unit Normal n̂ = " + formatVec(VectorLogic.UnitNormal.calculate(a, b)), false);
+                        case "Unit Normal" -> setStatusMessage(vectorText("Unit Normal n̂", VectorLogic.UnitNormal.calculate(a, b), p), false);
                         case "Scalar Triple Product" -> {
-                            double[] c = readThree(c1Field, c2Field, c3Field, "Vector C");
+                            double[] c = readVector(c1Field, c2Field, c3Field, pointR(), "Vector C");
                             setStatusMessage(String.format("A · (B × C) = %.4f", VectorLogic.ScalarTripleProduct.calculate(a, b, c)), false);
                         }
                         case "Vector Triple Product" -> {
-                            double[] c = readThree(c1Field, c2Field, c3Field, "Vector C");
-                            setStatusMessage("A × (B × C) = " + formatVec(VectorLogic.VectorTripleProduct.calculate(a, b, c)), false);
+                            double[] c = readVector(c1Field, c2Field, c3Field, pointR(), "Vector C");
+                            setStatusMessage(vectorText("A × (B × C)", VectorLogic.VectorTripleProduct.calculate(a, b, c), p), false);
                         }
                         case "Volume" -> {
-                            double[] c = readThree(c1Field, c2Field, c3Field, "Vector C");
+                            double[] c = readVector(c1Field, c2Field, c3Field, pointR(), "Vector C");
                             setStatusMessage(String.format("Parallelepiped Volume = %.4f", VectorLogic.Volume.calculate(a, b, c)), false);
                         }
                         case "Check Coplanar" -> {
-                            double[] c = readThree(c1Field, c2Field, c3Field, "Vector C");
+                            double[] c = readVector(c1Field, c2Field, c3Field, pointR(), "Vector C");
                             setStatusMessage("Coplanar: " + (VectorLogic.Coplanar.check(a, b, c) ? "Yes" : "No"), false);
                         }
                     }
                 }
-                case VECTOR_CONVERSION -> {
-                    CoordinateSystem from = parseSystem(fromSystemCombo.getValue());
-                    CoordinateSystem to = parseSystem(toSystemCombo.getValue());
-                    double[] vecA = readThree(a1Field, a2Field, a3Field, "Vector A");
-                    double[] ptP = readThree(b1Field, b2Field, b3Field, "Point P");
-
-                    double[] cartPoint = PointLogic.toCartesian(ptP, from);
-                    double[] cartVec = toCartesianVector(vecA, cartPoint, from);
-                    double[] outVec = fromCartesianVector(cartVec, cartPoint, to);
-
-                    setStatusMessage(
-                            "Converted Vector (" + to + "): " + formatVec(outVec)
-                                    + "\nCartesian Vector: " + formatVec(cartVec),
-                            false);
-                }
                 default -> {
                 }
             }
+            showConvertedVectors();
         } catch (Exception ex) {
-            setStatusMessage("Error: " + ex.getMessage(), true);
+            String message = String.valueOf(ex.getMessage());
+            if (message.endsWith("is required.")) {
+                setStatusMessage("Waiting for input: " + message, false);
+            } else {
+                setStatusMessage("Error: " + message, true);
+            }
         }
     }
 
     @FXML
     private void onPlotGrid() {
         try {
-            switch (currentTab) {
-                case POINT_CONVERSIONS -> {
-                    CoordinateSystem from = parseSystem(fromSystemCombo.getValue());
-                    double[] a = readThree(a1Field, a2Field, a3Field, "Input A");
-                    double[] cartA = PointLogic.toCartesian(a, from);
-                    plottedItems.add(new PlottedItem("P", cartA, false, Color.CYAN));
-                }
-                case POINT_OPERATIONS -> {
-                    double[] a = readThree(a1Field, a2Field, a3Field, "Point A");
-                    plottedItems.add(new PlottedItem("A", a, false, Color.VIOLET));
-                    if (hasAnyInput(b1Field, b2Field, b3Field)) {
-                        double[] b = readThree(b1Field, b2Field, b3Field, "Point B");
-                        plottedItems.add(new PlottedItem("B", b, false, Color.DODGERBLUE));
-                    }
-                }
-                case SINGLE_VECTOR_OPS -> {
-                    double[] a = readThree(a1Field, a2Field, a3Field, "Vector A");
-                    plottedItems.add(new PlottedItem("A", a, true, Color.MEDIUMSEAGREEN));
-                }
-                case TWO_VECTOR_OPS -> {
-                    double[] a = readThree(a1Field, a2Field, a3Field, "Vector A");
-                    plottedItems.add(new PlottedItem("A", a, true, Color.ORANGE));
-                    if (hasAnyInput(b1Field, b2Field, b3Field)) {
-                        double[] b = readThree(b1Field, b2Field, b3Field, "Vector B");
-                        plottedItems.add(new PlottedItem("B", b, true, Color.CORNFLOWERBLUE));
-                    }
-                    if (hasAnyInput(c1Field, c2Field, c3Field)) {
-                        double[] c = readThree(c1Field, c2Field, c3Field, "Vector C");
-                        plottedItems.add(new PlottedItem("C", c, true, Color.MEDIUMPURPLE));
-                    }
-                }
-                case VECTOR_CONVERSION -> {
-                    CoordinateSystem from = parseSystem(fromSystemCombo.getValue());
-                    double[] vecA = readThree(a1Field, a2Field, a3Field, "Vector A");
-                    double[] ptP = readThree(b1Field, b2Field, b3Field, "Point P");
-                    double[] cartPt = PointLogic.toCartesian(ptP, from);
-                    double[] cartVec = toCartesianVector(vecA, cartPt, from);
-                    plottedItems.add(new PlottedItem("P", cartPt, false, Color.CRIMSON));
-                    plottedItems.add(new PlottedItem("A", cartVec, true, Color.HOTPINK));
-                }
-                default -> {
-                }
-            }
+            plottedItems.addAll(currentItems());
             renderGrid();
         } catch (Exception ex) {
             setStatusMessage("Plot error: " + ex.getMessage(), true);
         }
+    }
+
+    private List<PlottedItem> currentItems() {
+        List<PlottedItem> items = new ArrayList<>();
+        switch (currentTab) {
+            case POINT_CONVERSIONS -> {
+                CoordinateSystem from = parseSystem(fromSystemCombo.getValue());
+                double[] a = readThree(a1Field, a2Field, a3Field, "Input A");
+                double[] cartA = PointLogic.toCartesian(a, from);
+                items.add(new PlottedItem("P", cartA, ORIGIN, false, Color.CYAN));
+            }
+            case POINT_OPERATIONS -> {
+                double[] a = readThree(a1Field, a2Field, a3Field, "Point A");
+                items.add(new PlottedItem("A", a, ORIGIN, false, Color.VIOLET));
+                if (hasAnyInput(b1Field, b2Field, b3Field)) {
+                    double[] b = readThree(b1Field, b2Field, b3Field, "Point B");
+                    items.add(new PlottedItem("B", b, ORIGIN, false, Color.DODGERBLUE));
+                }
+            }
+            case SINGLE_VECTOR_OPS, TWO_VECTOR_OPS -> {
+                boolean two = currentTab == TabMode.TWO_VECTOR_OPS;
+                if ("Position Vector".equals(operationComboBox.getValue())) {
+                    CoordinateSystem from = parseSystem(fromSystemCombo.getValue());
+                    items.add(new PlottedItem("A", PointLogic.toCartesian(
+                            readThree(a1Field, a2Field, a3Field, "Point A"), from), ORIGIN, false, Color.MEDIUMSEAGREEN));
+                    if (hasAnyInput(b1Field, b2Field, b3Field)) {
+                        items.add(new PlottedItem("B", PointLogic.toCartesian(
+                                readThree(b1Field, b2Field, b3Field, "Point B"), from), ORIGIN, false, Color.CORNFLOWERBLUE));
+                    }
+                } else {
+                    double[] p = basisPoint();
+                    if (needsPointP() || hasAnyInput(p1Field, p2Field, p3Field)) {
+                        items.add(new PlottedItem("P", p, ORIGIN, false, Color.CRIMSON));
+                    }
+                    items.add(new PlottedItem("A", readVector(a1Field, a2Field, a3Field, p, "Vector A"), p,
+                            true, two ? Color.ORANGE : Color.MEDIUMSEAGREEN));
+                    if (two && hasAnyInput(b1Field, b2Field, b3Field)) {
+                        if (needsPointP() || hasAnyInput(q1Field, q2Field, q3Field)) {
+                            items.add(new PlottedItem("Q", pointQ(), ORIGIN, false, Color.CRIMSON));
+                        }
+                        items.add(new PlottedItem("B", readVector(b1Field, b2Field, b3Field, pointQ(), "Vector B"), pointQ(),
+                                true, Color.CORNFLOWERBLUE));
+                    }
+                    if (inputCBox.isVisible() && hasAnyInput(c1Field, c2Field, c3Field)) {
+                        if (needsPointP() || hasAnyInput(r1Field, r2Field, r3Field)) {
+                            items.add(new PlottedItem("R", pointR(), ORIGIN, false, Color.CRIMSON));
+                        }
+                        items.add(new PlottedItem("C", readVector(c1Field, c2Field, c3Field, pointR(), "Vector C"), pointR(),
+                                true, Color.MEDIUMPURPLE));
+                    }
+                }
+            }
+            default -> {
+            }
+        }
+        return items;
+    }
+
+    private void updateLive() {
+        previewItems.clear();
+        if (currentTab != TabMode.NONE) {
+            onRunOperation();
+            try {
+                previewItems.addAll(currentItems());
+            } catch (IllegalArgumentException ignored) {
+                // inputs are still incomplete; the output box already says what is missing
+            }
+        }
+        renderGrid();
     }
 
     @FXML
@@ -798,32 +917,192 @@ public class MainController {
             }
         }
 
-        for (PlottedItem item : plottedItems) {
-            double[] pos = item.cartesianPos();
-            if (pos == null || pos.length < 2) continue;
-            double x = pos[0];
-            double y = pos[1];
-            double z = (is3DGrid && pos.length >= 3) ? pos[2] : 0.0;
+        // guides and components only for what is being typed, so pinned items stay clean
+        CoordinateSystem shown = displaySystem();
+        boolean vectorTab = currentTab == TabMode.SINGLE_VECTOR_OPS || currentTab == TabMode.TWO_VECTOR_OPS;
+        List<String> axesDrawnAt = new ArrayList<>();
+        for (PlottedItem item : previewItems) {
+            if (item.isVector()) {
+                String at = java.util.Arrays.toString(item.tail());
+                if (shown != CoordinateSystem.CARTESIAN && !axesDrawnAt.contains(at)) {
+                    drawLocalAxes(gc, item.tail(), shown, cx, cy, showLabels);
+                    axesDrawnAt.add(at);
+                }
+                drawVectorComponents(gc, item, shown, cx, cy, showLabels);
+            } else if (!(vectorTab && List.of("P", "Q", "R").contains(item.label()))) {
+                drawPointComponents(gc, item, shown, cx, cy, showLabels);
+            }
+        }
 
-            double[] originScreen = project(0, 0, 0, cx, cy);
-            double[] ptScreen = project(x, y, z, cx, cy);
+        List<PlottedItem> visible = new ArrayList<>(plottedItems);
+        visible.addAll(previewItems);
+        for (PlottedItem item : visible) {
+            double[] tail = item.tail();
+            double[] head = item.isVector() ? move(tail, item.cartesianPos(), 1) : item.cartesianPos();
+
+            double[] tailScreen = project(tail[0], tail[1], is3DGrid ? tail[2] : 0, cx, cy);
+            double[] headScreen = project(head[0], head[1], is3DGrid ? head[2] : 0, cx, cy);
 
             gc.setStroke(item.color());
             gc.setFill(item.color());
             gc.setLineWidth(2.2);
 
             if (item.isVector()) {
-                gc.strokeLine(originScreen[0], originScreen[1], ptScreen[0], ptScreen[1]);
-                drawArrowHead(gc, originScreen[0], originScreen[1], ptScreen[0], ptScreen[1], item.color());
+                gc.strokeLine(tailScreen[0], tailScreen[1], headScreen[0], headScreen[1]);
+                drawArrowHead(gc, tailScreen[0], tailScreen[1], headScreen[0], headScreen[1], item.color());
             }
 
-            gc.fillOval(ptScreen[0] - 4.5, ptScreen[1] - 4.5, 9.0, 9.0);
+            gc.fillOval(headScreen[0] - 4.5, headScreen[1] - 4.5, 9.0, 9.0);
 
             if (showLabels && item.label() != null) {
                 gc.setFill(textColor);
-                gc.fillText(item.label(), ptScreen[0] + 7, ptScreen[1] - 6);
+                gc.fillText(item.label(), headScreen[0] + 7, headScreen[1] - 6);
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Cylindrical / spherical guides and component lines
+    // ------------------------------------------------------------------
+
+    // the non-Cartesian system in use ("To" first), otherwise Cartesian
+    private CoordinateSystem displaySystem() {
+        if (currentTab == TabMode.NONE || currentTab == TabMode.POINT_OPERATIONS) {
+            return CoordinateSystem.CARTESIAN;
+        }
+        CoordinateSystem to = parseSystem(toSystemCombo.getValue());
+        return to != CoordinateSystem.CARTESIAN ? to : parseSystem(fromSystemCombo.getValue());
+    }
+
+    // the three unit vectors of a system at a given point
+    private double[][] basisAt(double[] at, CoordinateSystem sys) {
+        double phi = Math.atan2(at[1], at[0]);
+        double theta = Math.atan2(Math.hypot(at[0], at[1]), at[2]);
+        double c = Math.cos(phi), s = Math.sin(phi);
+        return switch (sys) {
+            case CYLINDRICAL -> new double[][]{{c, s, 0}, {-s, c, 0}, {0, 0, 1}};
+            case SPHERICAL -> new double[][]{
+                    {Math.sin(theta) * c, Math.sin(theta) * s, Math.cos(theta)},
+                    {Math.cos(theta) * c, Math.cos(theta) * s, -Math.sin(theta)},
+                    {-s, c, 0}};
+            default -> new double[][]{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+        };
+    }
+
+    private double[] move(double[] from, double[] direction, double amount) {
+        return new double[]{from[0] + direction[0] * amount,
+                from[1] + direction[1] * amount,
+                from[2] + direction[2] * amount};
+    }
+
+    private void drawGuide(GraphicsContext gc, double[] from, double[] to, Color color,
+                           String label, double cx, double cy) {
+        double[] a = project(from[0], from[1], is3DGrid ? from[2] : 0, cx, cy);
+        double[] b = project(to[0], to[1], is3DGrid ? to[2] : 0, cx, cy);
+        gc.setStroke(color.deriveColor(0, 1, 1, 0.6));
+        gc.setLineWidth(1.2);
+        gc.setLineDashes(5, 4);
+        gc.strokeLine(a[0], a[1], b[0], b[1]);
+        gc.setLineDashes();
+        if (label != null) {
+            gc.setFill(color);
+            gc.fillText(label, (a[0] + b[0]) / 2 + 4, (a[1] + b[1]) / 2 - 3);
+        }
+    }
+
+    // faint unit axes (aρ aφ az) or (ar aθ aφ) at the point where the vector sits
+    private void drawLocalAxes(GraphicsContext gc, double[] at, CoordinateSystem sys,
+                               double cx, double cy, boolean showLabels) {
+        String[] names = sys == CoordinateSystem.CYLINDRICAL
+                ? new String[]{"aρ", "aφ", "az"} : new String[]{"ar", "aθ", "aφ"};
+        double[][] basis = basisAt(at, sys);
+        Color color = darkTheme ? Color.web("#94a3b8") : Color.web("#64748b");
+        for (int i = 0; i < 3; i++) {
+            double[] end = move(at, basis[i], 2.5);
+            drawGuide(gc, at, end, color, null, cx, cy);
+            if (showLabels) {
+                double[] q = project(end[0], end[1], is3DGrid ? end[2] : 0, cx, cy);
+                gc.setFill(color);
+                gc.fillText(names[i], q[0] + 3, q[1] - 3);
+            }
+        }
+    }
+
+    // tail -> first component -> second -> third, ending at the head of the vector
+    private void drawVectorComponents(GraphicsContext gc, PlottedItem item, CoordinateSystem sys,
+                                      double cx, double cy, boolean showLabels) {
+        String[] names = switch (sys) {
+            case CYLINDRICAL -> new String[]{"ρ", "φ", "z"};
+            case SPHERICAL -> new String[]{"r", "θ", "φ"};
+            default -> new String[]{"x", "y", "z"};
+        };
+        double[][] basis = basisAt(item.tail(), sys);
+        double[] v = item.cartesianPos();
+        double[] current = item.tail();
+        for (int i = 0; i < 3; i++) {
+            double part = v[0] * basis[i][0] + v[1] * basis[i][1] + v[2] * basis[i][2];
+            if (Math.abs(part) < 1e-6) continue;
+            double[] next = move(current, basis[i], part);
+            drawGuide(gc, current, next, item.color(),
+                    showLabels ? item.label() + names[i] + " = " + shortNumber(part) : null, cx, cy);
+            current = next;
+        }
+    }
+
+    private void drawPointComponents(GraphicsContext gc, PlottedItem item, CoordinateSystem sys,
+                                     double cx, double cy, boolean showLabels) {
+        double[] p = item.cartesianPos();
+        Color color = item.color();
+        if (sys == CoordinateSystem.CARTESIAN) {
+            double[] onX = {p[0], 0, 0};
+            double[] onXY = {p[0], p[1], 0};
+            drawGuide(gc, ORIGIN, onX, color, showLabels ? "x = " + shortNumber(p[0]) : null, cx, cy);
+            drawGuide(gc, onX, onXY, color, showLabels ? "y = " + shortNumber(p[1]) : null, cx, cy);
+            drawGuide(gc, onXY, p, color, showLabels ? "z = " + shortNumber(p[2]) : null, cx, cy);
+            return;
+        }
+        double rho = Math.hypot(p[0], p[1]);
+        double r = Math.hypot(rho, p[2]);
+        double phi = Math.atan2(p[1], p[0]);
+        double theta = Math.atan2(rho, p[2]);
+        double[] foot = {p[0], p[1], 0};
+
+        // φ: arc in the xy-plane, measured from +x
+        double arc = Math.min(2.0, rho * 0.6);
+        double[] previous = {arc, 0, 0};
+        for (int i = 1; i <= 24; i++) {
+            double angle = phi * i / 24;
+            double[] next = {arc * Math.cos(angle), arc * Math.sin(angle), 0};
+            drawGuide(gc, previous, next, color,
+                    showLabels && i == 12 ? "φ = " + shortNumber(Math.toDegrees(phi)) + "°" : null, cx, cy);
+            previous = next;
+        }
+
+        if (sys == CoordinateSystem.CYLINDRICAL) {
+            drawGuide(gc, ORIGIN, foot, color, showLabels ? "ρ = " + shortNumber(rho) : null, cx, cy);
+            drawGuide(gc, foot, p, color, showLabels ? "z = " + shortNumber(p[2]) : null, cx, cy);
+            return;
+        }
+
+        // spherical: r, plus θ as an arc from +z
+        drawGuide(gc, ORIGIN, p, color, showLabels ? "r = " + shortNumber(r) : null, cx, cy);
+        drawGuide(gc, ORIGIN, foot, color, null, cx, cy);
+        drawGuide(gc, foot, p, color, null, cx, cy);
+        double radius = Math.min(2.0, r * 0.5);
+        previous = new double[]{0, 0, radius};
+        for (int i = 1; i <= 24; i++) {
+            double angle = theta * i / 24;
+            double[] next = {radius * Math.sin(angle) * Math.cos(phi),
+                    radius * Math.sin(angle) * Math.sin(phi), radius * Math.cos(angle)};
+            drawGuide(gc, previous, next, color,
+                    showLabels && i == 12 ? "θ = " + shortNumber(Math.toDegrees(theta)) + "°" : null, cx, cy);
+            previous = next;
+        }
+    }
+
+    private String shortNumber(double value) {
+        String text = String.format("%.2f", value);
+        return text.endsWith(".00") ? text.substring(0, text.length() - 3) : text;
     }
 
     private void drawAxis(GraphicsContext gc, double x1, double y1, double z1,
@@ -945,6 +1224,79 @@ public class MainController {
             case SPHERICAL -> VectorLogic.CartesianToSpherical.calculate(cartVec, cartPoint);
             default -> cartVec.clone();
         };
+    }
+
+    private boolean needsPointP() {
+        return parseSystem(fromSystemCombo.getValue()) != CoordinateSystem.CARTESIAN
+                || parseSystem(toSystemCombo.getValue()) != CoordinateSystem.CARTESIAN;
+    }
+
+    // Cartesian positions of the points where the vector components are defined
+    private double[] basisPoint() {
+        return pointAt(p1Field, p2Field, p3Field, pSystemCombo, "Point P");
+    }
+
+    private double[] pointQ() {
+        return pointAt(q1Field, q2Field, q3Field, qSystemCombo, "Point Q");
+    }
+
+    private double[] pointR() {
+        return pointAt(r1Field, r2Field, r3Field, rSystemCombo, "Point R");
+    }
+
+    private double[] pointAt(TextField f1, TextField f2, TextField f3, ComboBox<String> system, String label) {
+        if (!needsPointP() && !hasAnyInput(f1, f2, f3)) return new double[]{0, 0, 0};
+        return PointLogic.toCartesian(readThree(f1, f2, f3, label), parseSystem(system.getValue()));
+    }
+
+    private double[] readVector(TextField f1, TextField f2, TextField f3, double[] p, String label) {
+        return toCartesianVector(readThree(f1, f2, f3, label), p, parseSystem(fromSystemCombo.getValue()));
+    }
+
+    private String vectorText(String name, double[] cartVec, double[] p) {
+        CoordinateSystem to = parseSystem(toSystemCombo.getValue());
+        if (to == CoordinateSystem.CARTESIAN) return name + " = " + formatVec(cartVec);
+        return name + " (" + toSystemCombo.getValue()
+                + (currentTab == TabMode.TWO_VECTOR_OPS ? " at P" : "") + ") = " + formatVec(fromCartesianVector(cartVec, p, to))
+                + "\nCartesian: " + formatVec(cartVec);
+    }
+
+    // vectors written at P, re-expressed in the "To" system, above the operation result
+    private void showConvertedVectors() {
+        boolean vectorTab = currentTab == TabMode.SINGLE_VECTOR_OPS || currentTab == TabMode.TWO_VECTOR_OPS;
+        if (!vectorTab || "Position Vector".equals(operationComboBox.getValue()) || !needsPointP()) return;
+
+        double[] p = basisPoint();
+        CoordinateSystem to = parseSystem(toSystemCombo.getValue());
+        StringBuilder text = new StringBuilder();
+        text.append("A at P (").append(toSystemCombo.getValue()).append(") = ")
+                .append(formatVec(fromCartesianVector(readVector(a1Field, a2Field, a3Field, p, "Vector A"), p, to)))
+                .append('\n');
+        if (currentTab == TabMode.TWO_VECTOR_OPS) {
+            text.append("B at Q = ")
+                    .append(formatVec(fromCartesianVector(readVector(b1Field, b2Field, b3Field, pointQ(), "Vector B"), pointQ(), to)))
+                    .append('\n');
+            if (inputCBox.isVisible()) {
+                text.append("C at R = ")
+                        .append(formatVec(fromCartesianVector(readVector(c1Field, c2Field, c3Field, pointR(), "Vector C"), pointR(), to)))
+                        .append('\n');
+            }
+        }
+        outputLabel.setText(text + outputLabel.getText());
+    }
+
+    private void showPositionVector() {
+        CoordinateSystem from = parseSystem(fromSystemCombo.getValue());
+        double[] a = PointLogic.toCartesian(readThree(a1Field, a2Field, a3Field, "Point A"), from);
+        double[] head = a;
+        double[] r;
+        if (hasAnyInput(b1Field, b2Field, b3Field)) {
+            head = PointLogic.toCartesian(readThree(b1Field, b2Field, b3Field, "Point B"), from);
+            r = VectorLogic.PositionVector.calculate(a, head);
+        } else {
+            r = VectorLogic.PositionVector.calculate(a);
+        }
+        setStatusMessage(vectorText("r", r, head), false);
     }
 
     // ------------------------------------------------------------------

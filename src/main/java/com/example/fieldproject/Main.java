@@ -20,8 +20,8 @@ public class Main extends Application {
         }
 
         stage.setTitle("Field Project — Vector & Point Studio");
-        stage.setMinWidth(720);
-        stage.setMinHeight(480);
+        stage.setFullScreen(true);
+        stage.setFullScreenExitHint("Under supervision of Dr.Mohamed Tayseer");
         stage.setScene(scene);
         stage.show();
     }
