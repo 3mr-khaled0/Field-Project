@@ -13,6 +13,7 @@
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
@@ -125,9 +126,6 @@
                     onAction="#onTabDoubleVectorOps"
                     styleClass="rail-btn, accent-amber" maxWidth="Infinity"/>
 
-            <Button fx:id="railTab5Btn" text="VC"
-                    onAction="#onTabVectorConversion"
-                    styleClass="rail-btn, accent-rose" maxWidth="Infinity"/>
         </VBox>
     </left>
 
@@ -158,13 +156,12 @@
                         </columnConstraints>
 
                         <rowConstraints>
-                            <RowConstraints percentHeight="33.3" vgrow="ALWAYS"/>
-                            <RowConstraints percentHeight="33.3" vgrow="ALWAYS"/>
-                            <RowConstraints percentHeight="33.3" vgrow="ALWAYS"/>
+                            <RowConstraints percentHeight="50" vgrow="ALWAYS"/>
+                            <RowConstraints percentHeight="50" vgrow="ALWAYS"/>
                         </rowConstraints>
 
                         <VBox GridPane.columnIndex="0" GridPane.rowIndex="0"
-                              styleClass="hub-card, accent-cyan" spacing="10">
+                              styleClass="hub-card, accent-cyan" spacing="10" onMouseClicked="#onTabPointConversions">
                             <HBox alignment="CENTER_LEFT" spacing="8">
                                 <Label text="1. Point Conversions" styleClass="card-title" HBox.hgrow="ALWAYS"/>
                                 <Label text="Cartesian · Cylindrical · Spherical" styleClass="card-badge"/>
@@ -179,7 +176,7 @@
                         </VBox>
 
                         <VBox GridPane.columnIndex="1" GridPane.rowIndex="0"
-                              styleClass="hub-card, accent-violet" spacing="10">
+                              styleClass="hub-card, accent-violet" spacing="10" onMouseClicked="#onTabPointOperations">
                             <HBox alignment="CENTER_LEFT" spacing="8">
                                 <Label text="2. Point Operations" styleClass="card-title" HBox.hgrow="ALWAYS"/>
                                 <Label text="+  -  k·P  Distance" styleClass="card-badge"/>
@@ -194,10 +191,10 @@
                         </VBox>
 
                         <VBox GridPane.columnIndex="0" GridPane.rowIndex="1"
-                              styleClass="hub-card, accent-emerald" spacing="10">
+                              styleClass="hub-card, accent-emerald" spacing="10" onMouseClicked="#onTabSingleVectorOps">
                             <HBox alignment="CENTER_LEFT" spacing="8">
                                 <Label text="3. Operations on Single Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
-                                <Label text="|A| · û · Pos · k·A · Cosines" styleClass="card-badge"/>
+                                <Label text="Convert · |A| · û · k·A · Cosines" styleClass="card-badge"/>
                             </HBox>
                             <Label text="Magnitude, unit vector, position vector, scalar multiplication, and direction cosines."
                                    styleClass="card-desc" wrapText="true" VBox.vgrow="ALWAYS"/>
@@ -209,9 +206,9 @@
                         </VBox>
 
                         <VBox GridPane.columnIndex="1" GridPane.rowIndex="1"
-                              styleClass="hub-card, accent-amber" spacing="10">
+                              styleClass="hub-card, accent-amber" spacing="10" onMouseClicked="#onTabDoubleVectorOps">
                             <HBox alignment="CENTER_LEFT" spacing="8">
-                                <Label text="4.Operations on Two Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
+                                <Label text="4. Operations on Two Vectors" styleClass="card-title" HBox.hgrow="ALWAYS"/>
                                 <Label text="Dot · Cross · Angle · Proj · Area" styleClass="card-badge"/>
                             </HBox>
                             <Label text="Add, subtract, dot/cross product, angle, parallel/perpendicular, projections, areas, normal &amp; triple products."
@@ -219,22 +216,6 @@
                             <HBox alignment="CENTER_RIGHT" spacing="8">
                                 <Button text="Enter Tab →"
                                         onAction="#onTabDoubleVectorOps"
-                                        styleClass="btn-accent"/>
-                            </HBox>
-                        </VBox>
-
-                        <VBox GridPane.columnIndex="0" GridPane.rowIndex="2"
-                              GridPane.columnSpan="2"
-                              styleClass="hub-card, accent-rose" spacing="10">
-                            <HBox alignment="CENTER_LEFT" spacing="8">
-                                <Label text="5. Vector Conversion" styleClass="card-title" HBox.hgrow="ALWAYS"/>
-                                <Label text="Basis Transformation at Point P" styleClass="card-badge"/>
-                            </HBox>
-                            <Label text="Convert vector coordinates between coordinate systems."
-                                   styleClass="card-desc" wrapText="true" VBox.vgrow="ALWAYS"/>
-                            <HBox alignment="CENTER_RIGHT" spacing="8">
-                                <Button text="Enter Tab →"
-                                        onAction="#onTabVectorConversion"
                                         styleClass="btn-accent"/>
                             </HBox>
                         </VBox>
@@ -259,7 +240,7 @@
                 <!-- Left Panel -->
                 <ScrollPane GridPane.columnIndex="0"
                             fitToWidth="true"
-                            fitToHeight="true"
+                            hbarPolicy="NEVER"
                             styleClass="panel-card">
 
                     <VBox spacing="12" VBox.vgrow="ALWAYS">
@@ -270,12 +251,12 @@
                         <HBox alignment="CENTER_LEFT" spacing="8">
                             <Label fx:id="tabTitleLabel"
                                    text="Tab Workspace"
-                                   styleClass="section-heading"
-                                   HBox.hgrow="ALWAYS"/>
+                                   styleClass="section-heading" wrapText="true"
+                                   minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
                             <Button fx:id="sampleButton"
                                     text="Sample"
                                     onAction="#onFillSample"
-                                    styleClass="btn-soft"/>
+                                    styleClass="btn-soft" minWidth="-Infinity"/>
                         </HBox>
 
                         <VBox spacing="4">
@@ -305,6 +286,25 @@
                                       styleClass="input-combo" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
                         </GridPane>
 
+                        <!-- Point P where the vectors are applied -->
+                        <VBox fx:id="inputPBox" spacing="6" visible="false" managed="false">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label fx:id="inputPLabel" text="At Point P" styleClass="field-label" HBox.hgrow="ALWAYS"/>
+                                <ComboBox fx:id="pSystemCombo" onAction="#onSystemSelect" styleClass="input-combo" minWidth="-Infinity"/>
+                                <Button text="Clear P" onAction="#onClearP" styleClass="btn-mini"/>
+                            </HBox>
+                            <GridPane hgap="8">
+                                <columnConstraints>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                </columnConstraints>
+                                <TextField fx:id="p1Field" styleClass="input-field" GridPane.columnIndex="0"/>
+                                <TextField fx:id="p2Field" styleClass="input-field" GridPane.columnIndex="1"/>
+                                <TextField fx:id="p3Field" styleClass="input-field" GridPane.columnIndex="2"/>
+                            </GridPane>
+                        </VBox>
+
                         <!-- Input A -->
                         <VBox fx:id="inputABox" spacing="6">
                             <HBox alignment="CENTER_LEFT" spacing="8">
@@ -323,6 +323,25 @@
                                 <TextField fx:id="a1Field" promptText="1st" styleClass="input-field" GridPane.columnIndex="0"/>
                                 <TextField fx:id="a2Field" promptText="2nd" styleClass="input-field" GridPane.columnIndex="1"/>
                                 <TextField fx:id="a3Field" promptText="3rd" styleClass="input-field" GridPane.columnIndex="2"/>
+                            </GridPane>
+                        </VBox>
+
+                        <!-- Point Q where B is applied -->
+                        <VBox fx:id="inputQBox" spacing="6" visible="false" managed="false">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label fx:id="inputQLabel" text="Point Q" styleClass="field-label" HBox.hgrow="ALWAYS"/>
+                                <ComboBox fx:id="qSystemCombo" onAction="#onSystemSelect" styleClass="input-combo" minWidth="-Infinity"/>
+                                <Button text="Clear Q" onAction="#onClearQ" styleClass="btn-mini"/>
+                            </HBox>
+                            <GridPane hgap="8">
+                                <columnConstraints>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                </columnConstraints>
+                                <TextField fx:id="q1Field" styleClass="input-field" GridPane.columnIndex="0"/>
+                                <TextField fx:id="q2Field" styleClass="input-field" GridPane.columnIndex="1"/>
+                                <TextField fx:id="q3Field" styleClass="input-field" GridPane.columnIndex="2"/>
                             </GridPane>
                         </VBox>
 
@@ -345,6 +364,25 @@
                                 <TextField fx:id="b1Field" promptText="1st" styleClass="input-field" GridPane.columnIndex="0"/>
                                 <TextField fx:id="b2Field" promptText="2nd" styleClass="input-field" GridPane.columnIndex="1"/>
                                 <TextField fx:id="b3Field" promptText="3rd" styleClass="input-field" GridPane.columnIndex="2"/>
+                            </GridPane>
+                        </VBox>
+
+                        <!-- Point R where C is applied -->
+                        <VBox fx:id="inputRBox" spacing="6" visible="false" managed="false">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label fx:id="inputRLabel" text="Point R" styleClass="field-label" HBox.hgrow="ALWAYS"/>
+                                <ComboBox fx:id="rSystemCombo" onAction="#onSystemSelect" styleClass="input-combo" minWidth="-Infinity"/>
+                                <Button text="Clear R" onAction="#onClearR" styleClass="btn-mini"/>
+                            </HBox>
+                            <GridPane hgap="8">
+                                <columnConstraints>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                    <ColumnConstraints percentWidth="33.3" hgrow="ALWAYS"/>
+                                </columnConstraints>
+                                <TextField fx:id="r1Field" styleClass="input-field" GridPane.columnIndex="0"/>
+                                <TextField fx:id="r2Field" styleClass="input-field" GridPane.columnIndex="1"/>
+                                <TextField fx:id="r3Field" styleClass="input-field" GridPane.columnIndex="2"/>
                             </GridPane>
                         </VBox>
 
@@ -399,7 +437,7 @@
                             <Label fx:id="outputLabel"
                                    text="Ready"
                                    styleClass="result-value"
-                                   wrapText="true"/>
+                                   wrapText="true" minHeight="-Infinity"/>
                         </VBox>
                     </VBox>
                 </ScrollPane>
@@ -414,11 +452,9 @@
                         <Insets top="14" right="14" bottom="14" left="14"/>
                     </padding>
 
-                    <HBox alignment="CENTER_LEFT" spacing="6">
-                        <Label fx:id="gridTitleLabel" text="3D Grid Visualizer" styleClass="card-title"/>
+                    <Label fx:id="gridTitleLabel" text="3D Grid Visualizer" styleClass="card-title"/>
 
-                        <Region HBox.hgrow="ALWAYS"/>
-
+                    <FlowPane hgap="6" vgap="6">
                         <ToggleButton fx:id="orbitModeButton" text="Orbit"
                                       toggleGroup="$gridModeGroup" selected="true"
                                       onAction="#onSelectOrbitMode" styleClass="btn-mini-toggle"/>
@@ -443,7 +479,7 @@
                         <Button text="-" onAction="#onZoomOut" styleClass="btn-ghost"/>
                         <Button text="Clear Grid" onAction="#onClearGrid" styleClass="btn-ghost"/>
                         <Button text="Reset" onAction="#onResetGrid" styleClass="btn-secondary"/>
-                    </HBox>
+                    </FlowPane>
 
                     <StackPane fx:id="canvasHolder"
                                styleClass="canvas-frame"

@@ -7,13 +7,18 @@
     -fx-text-primary: #0f172a;
     -fx-text-secondary: #475569;
     -fx-text-muted: #64748b;
-    -fx-border-color: #cbd5e1;
+    -fx-line: #cbd5e1;
     -fx-accent: #2563eb;
     -fx-accent-hover: #1d4ed8;
     -fx-accent-soft: #dbeafe;
     -fx-accent-text: #ffffff;
     -fx-grid-bg: #f8fafc;
     -fx-error-text: #dc2626;
+    -fx-base: #e7ecf5;
+    -fx-background: #f4f6fb;
+    -fx-control-inner-background: #ffffff;
+    -fx-tab-color: #2563eb;
+    -fx-tab-soft: #dbeafe;
 
     -fx-background-color: -fx-bg-canvas;
     -fx-font-family: "Segoe UI", "Inter", "Roboto", sans-serif;
@@ -28,13 +33,17 @@
     -fx-text-primary: #f8fafc;
     -fx-text-secondary: #cbd5e1;
     -fx-text-muted: #94a3b8;
-    -fx-border-color: #263349;
+    -fx-line: #263349;
     -fx-accent: #3b82f6;
     -fx-accent-hover: #60a5fa;
     -fx-accent-soft: #172554;
     -fx-accent-text: #ffffff;
     -fx-grid-bg: #090e1a;
     -fx-error-text: #f87171;
+    -fx-base: #1e293b;
+    -fx-background: #0b1120;
+    -fx-control-inner-background: #111827;
+    -fx-tab-soft: #172554;
 }
 
 /* ==================== PER-TAB ACCENT COLORS ==================== */
@@ -66,7 +75,7 @@
 /* ==================== TOP BAR & LEFT RAIL ==================== */
 .top-bar {
     -fx-background-color: -fx-bg-surface;
-    -fx-border-color: transparent transparent -fx-border-color transparent;
+    -fx-border-color: transparent transparent -fx-line transparent;
     -fx-border-width: 0 0 1 0;
 }
 
@@ -83,12 +92,12 @@
 
 .left-rail {
     -fx-background-color: -fx-bg-rail;
-    -fx-border-color: transparent -fx-border-color transparent transparent;
+    -fx-border-color: transparent -fx-line transparent transparent;
     -fx-border-width: 0 1 0 0;
 }
 
 .rail-divider {
-    -fx-background-color: -fx-border-color;
+    -fx-background-color: -fx-line;
     -fx-padding: 2 0 2 0;
 }
 
@@ -139,7 +148,7 @@
 .panel-card {
     -fx-background-color: -fx-bg-surface;
     -fx-background-radius: 12;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 12;
     -fx-border-width: 1;
 }
@@ -151,7 +160,7 @@
 .hub-card {
     -fx-background-color: -fx-bg-surface;
     -fx-background-radius: 12;
-    -fx-border-color: -fx-tab-color, -fx-border-color;
+    -fx-border-color: -fx-tab-color, -fx-line;
     -fx-border-radius: 12;
     -fx-border-width: 0 0 0 4, 1;
     -fx-padding: 16;
@@ -205,14 +214,13 @@
     -fx-prompt-fill: -fx-text-muted;
     -fx-font-size: 13px;
     -fx-background-radius: 8;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-padding: 8 10 8 10;
 }
 
-.input-field.focused,
-.input-field.focused {
+.input-field:focused {
     -fx-background-color: -fx-bg-surface;
     -fx-border-color: -fx-accent;
     -fx-border-width: 1.5;
@@ -220,7 +228,7 @@
 
 .input-combo {
     -fx-background-color: -fx-bg-subtle;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 8;
     -fx-background-radius: 8;
     -fx-padding: 3 6 3 6;
@@ -233,7 +241,7 @@
 
 .input-combo .list-view {
     -fx-background-color: -fx-bg-surface;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 8;
 }
 
@@ -272,7 +280,7 @@
     -fx-font-size: 13px;
     -fx-font-weight: bold;
     -fx-background-radius: 8;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-padding: 7 12 7 12;
@@ -305,7 +313,7 @@
     -fx-font-size: 12px;
     -fx-font-weight: bold;
     -fx-background-radius: 8;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-padding: 6 11 6 11;
@@ -333,7 +341,7 @@
     -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-background-radius: 6;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 6;
     -fx-border-width: 1;
     -fx-padding: 3 8 3 8;
@@ -351,15 +359,14 @@
     -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-background-radius: 6;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 6;
     -fx-border-width: 1;
     -fx-padding: 4 8 4 8;
     -fx-cursor: hand;
 }
 
-.btn-mini-toggle.selected,
-.btn-mini-toggle.selected {
+.btn-mini-toggle:selected {
     -fx-background-color: -fx-accent-soft;
     -fx-text-fill: -fx-accent;
     -fx-border-color: -fx-accent;
@@ -369,7 +376,7 @@
     -fx-background-color: -fx-bg-subtle;
     -fx-background-radius: 10;
     -fx-padding: 3 6 3 6;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 10;
     -fx-border-width: 1;
 }
@@ -384,8 +391,7 @@
     -fx-cursor: hand;
 }
 
-.pill-toggle.selected,
-.pill-toggle.selected {
+.pill-toggle:selected {
     -fx-background-color: -fx-accent;
     -fx-text-fill: -fx-accent-text;
 }
@@ -394,7 +400,7 @@
 .result-box {
     -fx-background-color: -fx-bg-subtle;
     -fx-background-radius: 10;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 10;
     -fx-border-width: 1;
 }
@@ -418,7 +424,55 @@
 .canvas-frame {
     -fx-background-color: -fx-grid-bg;
     -fx-background-radius: 10;
-    -fx-border-color: -fx-border-color;
+    -fx-border-color: -fx-line;
     -fx-border-radius: 10;
     -fx-border-width: 1;
+}
+
+/* ==================== DROP-DOWN LISTS (both themes) ==================== */
+.input-combo .list-view {
+    -fx-padding: 4;
+    -fx-background-radius: 8;
+}
+
+.input-combo .combo-box-popup .list-cell {
+    -fx-background-color: -fx-bg-surface;
+    -fx-text-fill: -fx-text-primary;
+    -fx-background-radius: 6;
+    -fx-padding: 6 10 6 10;
+}
+
+.input-combo .combo-box-popup .list-cell:filled:hover {
+    -fx-background-color: -fx-bg-subtle;
+}
+
+.input-combo .combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: -fx-accent;
+    -fx-text-fill: -fx-accent-text;
+}
+
+.input-combo > .list-cell {
+    -fx-background-color: transparent;
+}
+
+.input-combo .arrow {
+    -fx-background-color: -fx-text-secondary;
+}
+
+/* ==================== HOME CARDS & TAB COLOUR ==================== */
+.hub-card {
+    -fx-cursor: hand;
+}
+
+#workspaceView .panel-card {
+    -fx-border-color: -fx-tab-color, -fx-line;
+    -fx-border-width: 3 0 0 0, 1;
+}
+
+#workspaceView .input-field:focused {
+    -fx-border-color: -fx-tab-color;
+}
+
+#workspaceView .btn-primary {
+    -fx-background-color: -fx-tab-color;
 }
